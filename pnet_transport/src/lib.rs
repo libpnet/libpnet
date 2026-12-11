@@ -409,6 +409,7 @@ macro_rules! transport_channel_iterator {
 
             /// Wait only for a timespan of `t` to receive some data, then return. If no data was
             /// received, then `Ok(None)` is returned.
+            /// Durations below one microsecond (including zero) are rounded up to one microsecond.
             #[cfg(unix)]
             pub fn next_with_timeout(&mut self, t: Duration) -> io::Result<Option<($ty, IpAddr)>> {
                 let socket_fd = self.tr.socket.fd;
@@ -421,7 +422,8 @@ macro_rules! transport_channel_iterator {
                     Ok(t) => t,
                 };
 
-                match pnet_sys::set_socket_receive_timeout(socket_fd, t) {
+                let timeout = t.max(Duration::from_micros(1));
+                match pnet_sys::set_socket_receive_timeout(socket_fd, timeout) {
                     Err(e) => {
                         eprintln!("Can not set socket timeout for receiving: {}", e);
                         return Err(e);
@@ -463,3 +465,43 @@ transport_channel_iterator!(
 );
 
 transport_channel_iterator!(TcpPacket, TcpTransportChannelIterator, tcp_packet_iter);
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+    use pnet_packet::ip::IpNextHeaderProtocols;
+    use std::os::fd::IntoRawFd;
+    use std::sync::mpsc;
+    use std::thread;
+
+    #[test]
+    fn next_with_submicrosecond_timeout_does_not_block() {
+        for timeout in [Duration::ZERO, Duration::from_nanos(999)] {
+            let socket = net::UdpSocket::bind((net::Ipv6Addr::LOCALHOST, 0)).unwrap();
+            let address = socket.local_addr().unwrap();
+            let mut receiver = TransportReceiver {
+                socket: Arc::new(pnet_sys::FileDesc {
+                    fd: socket.into_raw_fd(),
+                }),
+                buffer: vec![0; 64],
+                channel_type: Layer4(Ipv6(IpNextHeaderProtocols::Udp)),
+            };
+            let (done, finished) = mpsc::channel();
+            let watchdog = thread::spawn(move || {
+                if finished.recv_timeout(Duration::from_millis(500)).is_err() {
+                    let sender = net::UdpSocket::bind((net::Ipv6Addr::LOCALHOST, 0)).unwrap();
+                    sender.send_to(&[0; 8], address).unwrap();
+                }
+            });
+
+            let mut packets = udp_packet_iter(&mut receiver);
+            let result = packets.next_with_timeout(timeout);
+            let _ = done.send(());
+            watchdog.join().unwrap();
+            assert!(
+                result.unwrap().is_none(),
+                "timed receive waited for a packet"
+            );
+        }
+    }
+}
