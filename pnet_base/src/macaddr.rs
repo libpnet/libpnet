@@ -210,8 +210,11 @@ impl FromStr for MacAddr {
             if i == 6 {
                 return Err(ParseMacAddrErr::TooManyComponents);
             }
+            if split.len() > 2 || !split.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+                return Err(ParseMacAddrErr::InvalidComponent);
+            }
             match u8::from_str_radix(split, 16) {
-                Ok(b) if split.len() != 0 => parts[i] = b,
+                Ok(b) => parts[i] = b,
                 _ => return Err(ParseMacAddrErr::InvalidComponent),
             }
             i += 1;
@@ -275,6 +278,17 @@ mod tests {
             "xx:xx:xx:xx:xx:xx".parse::<MacAddr>(),
             Err(ParseMacAddrErr::InvalidComponent)
         );
+    }
+
+    #[test]
+    fn mac_addr_rejects_invalid_hex_octets() {
+        assert_eq!("0:a:2:3:4:5".parse(), Ok(MacAddr(0, 10, 2, 3, 4, 5)));
+        for address in ["+1:02:03:04:05:06", "01:02:03:04:05:006"] {
+            assert_eq!(
+                address.parse::<MacAddr>(),
+                Err(ParseMacAddrErr::InvalidComponent)
+            );
+        }
     }
 
     #[test]
