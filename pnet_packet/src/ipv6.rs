@@ -94,9 +94,8 @@ pub struct Fragment {
     pub payload: Vec<u8>,
 }
 
-const FRAGMENT_FLAGS_MASK: u16 = 0x03;
 const FRAGMENT_FLAGS_MORE_FRAGMENTS: u16 = 0x01;
-const FRAGMENT_OFFSET_MASK: u16 = !FRAGMENT_FLAGS_MASK;
+const FRAGMENT_OFFSET_MASK: u16 = 0xfff8;
 
 impl<'p> FragmentPacket<'p> {
     pub fn get_fragment_offset(&self) -> u16 {
@@ -121,7 +120,7 @@ impl<'p> MutableFragmentPacket<'p> {
         let fragment_offset_with_flags = self.get_fragment_offset_with_flags();
 
         self.set_fragment_offset_with_flags(
-            (offset & FRAGMENT_OFFSET_MASK) | (fragment_offset_with_flags & FRAGMENT_FLAGS_MASK),
+            (offset & FRAGMENT_OFFSET_MASK) | (fragment_offset_with_flags & !FRAGMENT_OFFSET_MASK),
         );
     }
 
@@ -142,6 +141,20 @@ pub type Destination = Extension;
 pub type DestinationPacket<'p> = ExtensionPacket<'p>;
 /// A structure enabling manipulation of on the wire packets.
 pub type MutableDestinationPacket<'p> = MutableExtensionPacket<'p>;
+
+#[test]
+fn ipv6_fragment_offset_excludes_reserved_bits() {
+    let mut bytes = [0x11, 0, 0, 0x0f, 0, 0, 0, 0];
+    let mut fragment = MutableFragmentPacket::new(&mut bytes).unwrap();
+
+    assert_eq!(fragment.to_immutable().get_fragment_offset(), 8);
+    assert_eq!(fragment.get_fragment_offset(), 8);
+    assert!(!fragment.is_last_fragment());
+
+    fragment.set_fragment_offset(16);
+    assert_eq!(fragment.get_fragment_offset_with_flags(), 0x17);
+    assert_eq!(fragment.get_fragment_offset(), 16);
+}
 
 #[test]
 fn ipv6_header_test() {
