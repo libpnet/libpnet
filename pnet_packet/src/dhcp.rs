@@ -99,3 +99,27 @@ pub struct Dhcp {
     #[payload]
     pub options: Vec<u8>,
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn short_packet_raw_fields_are_empty() {
+        let packet = [0u8; 34];
+        let packet = DhcpPacket::new(&packet).unwrap();
+
+        assert!(packet.get_sname_raw().is_empty());
+        assert!(packet.get_file_raw().is_empty());
+        assert!(packet.get_sname().is_empty());
+        assert!(packet.get_file().is_empty());
+
+        let mut packet = [0u8; 34];
+        let mut packet = MutableDhcpPacket::new(&mut packet).unwrap();
+
+        assert!(packet.get_sname_raw().is_empty());
+        assert!(packet.get_file_raw().is_empty());
+        assert!(packet.get_sname_raw_mut().is_empty());
+        assert!(packet.get_file_raw_mut().is_empty());
+    }
+}
