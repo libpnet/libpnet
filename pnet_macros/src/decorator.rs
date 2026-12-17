@@ -1024,9 +1024,10 @@ fn handle_vec_primitive(
                                         let _self = self;
                                         let current_offset = {co};
                                         let pkt_len = self.packet.len();
+                                        let start = min(current_offset, pkt_len);
                                         let end = min(current_offset + {packet_length}, pkt_len);
 
-                                        let packet = &_self.packet[current_offset..end];
+                                        let packet = &_self.packet[start..end];
                                         let mut vec: Vec<{inner_ty_str}> = Vec::with_capacity(packet.len() / {size});
                                         let mut co = 0;
                                         for _ in 0..vec.capacity() {{
@@ -1135,9 +1136,10 @@ fn handle_vector_field(
                                     use core::cmp::min;
                                     let _self = self;
                                     let current_offset = {co};
+                                    let start = min(current_offset, _self.packet.len());
                                     let end = min(current_offset + {packet_length}, _self.packet.len());
 
-                                    &_self.packet[current_offset..end]
+                                    &_self.packet[start..end]
                                 }}
                                 ",
                              accessors = accessors,
@@ -1152,9 +1154,10 @@ fn handle_vector_field(
                                     use core::cmp::min;
                                     let _self = self;
                                     let current_offset = {co};
+                                    let start = min(current_offset, _self.packet.len());
                                     let end = min(current_offset + {packet_length}, _self.packet.len());
 
-                                    &mut _self.packet[current_offset..end]
+                                    &mut _self.packet[start..end]
                                 }}
                                 ",
                             mutators = mutators,
@@ -1306,10 +1309,11 @@ fn handle_vector_field(
                                     use core::cmp::min;
                                     let _self = self;
                                     let current_offset = {co};
+                                    let start = min(current_offset, _self.packet.len());
                                     let end = min(current_offset + {packet_length}, _self.packet.len());
 
                                     {inner_ty_str}Iterable {{
-                                        buf: &_self.packet[current_offset..end]
+                                        buf: &_self.packet[start..end]
                                     }}.map(|packet| packet.from_packet())
                                       .collect::<Vec<_>>()
                                 }}
@@ -1321,10 +1325,11 @@ fn handle_vector_field(
                                     use core::cmp::min;
                                     let _self = self;
                                     let current_offset = {co};
+                                    let start = min(current_offset, _self.packet.len());
                                     let end = min(current_offset + {packet_length}, _self.packet.len());
 
                                     {inner_ty_str}Iterable {{
-                                        buf: &_self.packet[current_offset..end]
+                                        buf: &_self.packet[start..end]
                                     }}
                                 }}
                                 ",
